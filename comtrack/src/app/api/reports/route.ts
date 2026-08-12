@@ -39,7 +39,14 @@ export async function GET(req: NextRequest) {
       data = db.prepare(`SELECT * FROM legal_cases WHERE company_id=? AND status!='Closed' ORDER BY hearing_date`).all(company_id);
       break;
     case 'audit_log':
-      data = db.prepare(`SELECT * FROM audit_log WHERE module IS NOT NULL ORDER BY action_date DESC LIMIT 200`).all();
+      data = db.prepare(`SELECT al.* FROM audit_log al WHERE al.record_id IN (
+        SELECT id FROM payments WHERE company_id=?
+        UNION SELECT id FROM cnf_advances WHERE company_id=?
+        UNION SELECT id FROM cnf_bills WHERE company_id=?
+        UNION SELECT id FROM shipments WHERE company_id=?
+        UNION SELECT id FROM parties WHERE company_id=?
+        UNION SELECT id FROM suppliers WHERE company_id=?
+      ) ORDER BY al.action_date DESC LIMIT 200`).all(company_id, company_id, company_id, company_id, company_id, company_id);
       break;
     default:
       return NextResponse.json({ error: 'Unknown report' }, { status: 400 });

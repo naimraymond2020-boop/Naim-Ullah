@@ -31,23 +31,29 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const db = getDb();
 
-  // Generate shipment number
-  const company = db.prepare('SELECT short_name FROM companies WHERE id=?').get(body.company_id) as any;
-  const shortName = company?.short_name || 'SHP';
-  const year = new Date().getFullYear();
-  const count = (db.prepare('SELECT COUNT(*) as c FROM shipments WHERE company_id=?').get(body.company_id) as any).c + 1;
-  const shipmentNo = `${shortName}-IMP-${year}-${String(count).padStart(4, '0')}`;
-
   const id = uuidv4();
-  db.prepare(`INSERT INTO shipments (id,shipment_no,company_id,supplier_id,product_name,product_category,country_of_origin,shipment_mode,port_of_loading,port_of_discharge,customs_station,cnf_agent_id,shipping_line,vessel_flight,container_number,container_size,quantity,quantity_unit,gross_weight,net_weight,etd,eta,shipment_status,remarks)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    id, shipmentNo, body.company_id, body.supplier_id, body.product_name, body.product_category,
-    body.country_of_origin, body.shipment_mode, body.port_of_loading, body.port_of_discharge,
-    body.customs_station, body.cnf_agent_id, body.shipping_line, body.vessel_flight,
-    body.container_number, body.container_size, body.quantity, body.quantity_unit,
-    body.gross_weight, body.net_weight, body.etd, body.eta,
-    body.shipment_status || 'PI Stage', body.remarks
-  );
+  const year = new Date().getFullYear();
+
+  // Use transaction to atomically generate unique shipment number
+  const insertShipment = db.transaction(() => {
+    const company = db.prepare('SELECT short_name FROM companies WHERE id=?').get(body.company_id) as any;
+    const shortName = company?.short_name || 'SHP';
+    const count = (db.prepare('SELECT COUNT(*) as c FROM shipments WHERE company_id=?').get(body.company_id) as any).c + 1;
+    const shipmentNo = `${shortName}-IMP-${year}-${String(count).padStart(4, '0')}`;
+
+    db.prepare(`INSERT INTO shipments (id,shipment_no,company_id,supplier_id,product_name,product_category,country_of_origin,shipment_mode,port_of_loading,port_of_discharge,customs_station,cnf_agent_id,shipping_line,vessel_flight,container_number,container_size,quantity,quantity_unit,gross_weight,net_weight,etd,eta,shipment_status,remarks)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      id, shipmentNo, body.company_id, body.supplier_id, body.product_name, body.product_category,
+      body.country_of_origin, body.shipment_mode, body.port_of_loading, body.port_of_discharge,
+      body.customs_station, body.cnf_agent_id, body.shipping_line, body.vessel_flight,
+      body.container_number, body.container_size, body.quantity, body.quantity_unit,
+      body.gross_weight, body.net_weight, body.etd, body.eta,
+      body.shipment_status || 'PI Stage', body.remarks
+    );
+    return shipmentNo;
+  });
+
+  const shipmentNo = insertShipment();
   logAction({ userId: session.userId, username: session.username, module: 'shipments', recordId: id, action: 'Created' });
   return NextResponse.json({ id, shipment_no: shipmentNo }, { status: 201 });
 }

@@ -1,6 +1,8 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
+import { v4 as uuidv4 } from 'uuid';
+import bcrypt from 'bcryptjs';
 
 const DB_DIR = process.env.DB_DIR || path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DB_DIR, 'comtrack.db');
@@ -490,9 +492,6 @@ function initializeSchema(db: Database.Database) {
 function seedData(db: Database.Database) {
   const companyCount = (db.prepare('SELECT COUNT(*) as c FROM companies').get() as { c: number }).c;
   if (companyCount > 0) return;
-
-  const { v4: uuidv4 } = require('uuid');
-  const bcrypt = require('bcryptjs');
 
   // Seed companies
   const companies = [

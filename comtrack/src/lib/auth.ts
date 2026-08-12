@@ -3,9 +3,13 @@ import { cookies } from 'next/headers';
 import { getDb } from './db';
 import { v4 as uuidv4 } from 'uuid';
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'comtrack-secret-key-change-in-production'
-);
+function getJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET environment variable is required. Please set it before starting the server.');
+  }
+  return new TextEncoder().encode(secret);
+}
 
 export type UserRole = 'admin' | 'commercial_manager' | 'commercial_executive' | 'accounts' | 'management';
 
@@ -29,12 +33,12 @@ export async function createToken(session: Session): Promise<string> {
   return await new SignJWT({ ...session })
     .setProtectedHeader({ alg: 'HS256' })
     .setExpirationTime('8h')
-    .sign(JWT_SECRET);
+    .sign(getJwtSecret());
 }
 
 export async function verifyToken(token: string): Promise<Session | null> {
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, getJwtSecret());
     return payload as unknown as Session;
   } catch {
     return null;

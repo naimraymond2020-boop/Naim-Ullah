@@ -88,9 +88,6 @@ export default function LoginPage() {
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
-          <p className="text-center text-xs text-gray-400 mt-4">
-            Default: admin / admin123
-          </p>
         </div>
 
         <p className="text-center text-blue-300 text-xs mt-6">
